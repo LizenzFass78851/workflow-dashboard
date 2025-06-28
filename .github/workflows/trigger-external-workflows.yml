@@ -1,0 +1,36 @@
+name: Trigger External Workflow
+
+on:
+  workflow_dispatch:
+    inputs:
+      targets:
+        description: 'Liste der Ziele als JSON, z.B. [{"repo":"user/repo","workflow":"main.yml","ref":"main"}]'
+        required: false
+        type: string
+        
+jobs:
+  trigger:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Parse targets input
+        id: parse
+        run: |
+          [[ -n "${{ github.event.inputs.targets }}" ]] && echo '${{ github.event.inputs.targets }}' > targets_parsed.json
+
+      - name: Trigger workflows for all targets
+        env:
+          GH_TOKEN: ${{ secrets.TOKEN }}
+        run: |
+          targets=$([[ -f targets_parsed.json ]] && cat targets_parsed.json || cat targets.json)
+          echo "$targets" | jq -c '.[]' | while read target; do
+            repo=$(echo "$target" | jq -r '.repo')
+            workflow=$(echo "$target" | jq -r '.workflow')
+            ref=$(echo "$target" | jq -r '.ref')
+            echo "Triggering $workflow in $repo on ref $ref"
+            curl -X POST \
+              -H "Accept: application/vnd.github+json" \
+              -H "Authorization: Bearer $GH_TOKEN" \
+              https://api.github.com/repos/$repo/actions/workflows/$workflow/dispatches \
+              -d "{\"ref\":\"$ref\"}"
+          done
+        shell: bash

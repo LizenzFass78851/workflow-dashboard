@@ -1,0 +1,55 @@
+name: Generate targets.md
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'targets.json'
+
+jobs:
+  generate-md:
+    runs-on: ubuntu-latest
+    steps:
+      - name: key
+        id: key
+        run: |
+          export KEY="${GITHUB_WORKFLOW%-*}"
+          echo "key=$KEY" >> $GITHUB_OUTPUT
+          echo "################################################################" && bash -c "echo KEY=$KEY"
+      - name: clone
+        env:
+          GITHUB_TOKEN: ${{ secrets.TOKEN }}
+        run: |
+          git config --global --add safe.directory $GITHUB_WORKSPACE
+          git clone https://github-actions:$GITHUB_TOKEN@${GITHUB_SERVER_URL##*/}/$GITHUB_REPOSITORY.git $GITHUB_WORKSPACE --branch $GITHUB_REF_NAME --depth=1 --single-branch
+
+      - name: Generate targets.md
+        run: |
+          export LANG=en_US.utf8
+          [ "${{ github.workflow }}" != "${{ steps.key.outputs.key }}" ] && c=5 || c=1
+
+          echo "# Workflow Status Übersicht" > targets.md
+          echo "" >> targets.md
+          jq -c '.[]' targets.json | while read target; do
+            repo=$(echo "$target" | jq -r '.repo')
+            workflow=$(echo "$target" | jq -r '.workflow')
+            ref=$(echo "$target" | jq -r '.ref')
+            workflow_name=$(basename "$workflow" .yml)
+            badge_url="https://github.com/$repo/actions/workflows/$workflow/badge.svg?branch=$ref"
+            workflow_url="https://github.com/$repo/actions/workflows/$workflow"
+            echo "- **$repo**: [![$workflow_name Status]($badge_url)]($workflow_url) (\`$ref\`)" >> targets.md
+          done
+
+      - name: commit
+        env:
+          GITHUB_TOKEN: ${{ secrets.TOKEN }}
+        run: |
+          git config --global --add safe.directory $GITHUB_WORKSPACE
+          git pull
+          git add .
+          git status
+          git config --local user.name github-actions[bot]
+          git config --local user.email github-actions[bot]@users.noreply.github.com
+          git diff --cached --quiet && exit 0 || git commit -m "docs: Update taergets.md"
+          git config --local credential.helper '!x() { echo "password=$GITHUB_TOKEN"; };x'
+          git push origin $GITHUB_REF_NAME

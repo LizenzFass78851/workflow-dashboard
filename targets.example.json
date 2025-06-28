@@ -1,0 +1,17 @@
+[
+  {
+    "repo": "octocat/Hello-World",
+    "workflow": "main.yml",
+    "ref": "main"
+  },
+  {
+    "repo": "my-org/project-x",
+    "workflow": "deploy.yml",
+    "ref": "release"
+  },
+  {
+    "repo": "another-user/infra",
+    "workflow": "ci.yml",
+    "ref": "develop"
+  }
+]
