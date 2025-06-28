@@ -43,5 +43,15 @@
     "repo": "LizenzFass78851/docker-dind",
     "workflow": "docker-image-matrix.yml",
     "ref": "master"
+  },
+  {
+    "repo": "LizenzFass78851/docker-fivem-fexemu",
+    "workflow": "update_tagged_versions.yml",
+    "ref": "master"
+  },
+  {
+    "repo": "LizenzFass78851/armbian-builder",
+    "workflow": "update_tagged_versions.yml",
+    "ref": "main"
   }
 ]
