@@ -31,24 +31,18 @@ jobs:
 
           echo "# Workflow Status Übersicht" > targets.md
           echo "" >> targets.md
-          jq -c '.[]' targets.json | while read target; do
-            repo=$(echo "$target" | jq -r '.repo')
-            workflow=$(echo "$target" | jq -r '.workflow')
-            ref=$(echo "$target" | jq -r '.ref')
-            workflow_name=$(basename "$workflow" .yml)
-            badge_url="https://github.com/$repo/actions/workflows/$workflow/badge.svg?branch=$ref"
-            workflow_url="https://github.com/$repo/actions/workflows/$workflow"
-            echo "- **$repo**: [![$workflow_name Status]($badge_url)]($workflow_url) (\`$ref\`)" >> targets.md
+          for f in targets.json targets2.json; do
+            jq -c '.[]' ${f} | while read target; do
+              repo=$(echo "$target" | jq -r '.repo')
+              workflow=$(echo "$target" | jq -r '.workflow')
+              ref=$(echo "$target" | jq -r '.ref')
+              workflow_name=$(basename "$workflow" .yml)
+              badge_url="https://github.com/$repo/actions/workflows/$workflow/badge.svg?branch=$ref"
+              workflow_url="https://github.com/$repo/actions/workflows/$workflow"
+              echo "- **$repo**: [![$workflow_name Status]($badge_url)]($workflow_url) (\`$ref\`)" >> targets.md
+            done
           done
-          jq -c '.[]' targets2.json | while read target; do
-            repo=$(echo "$target" | jq -r '.repo')
-            workflow=$(echo "$target" | jq -r '.workflow')
-            ref=$(echo "$target" | jq -r '.ref')
-            workflow_name=$(basename "$workflow" .yml)
-            badge_url="https://github.com/$repo/actions/workflows/$workflow/badge.svg?branch=$ref"
-            workflow_url="https://github.com/$repo/actions/workflows/$workflow"
-            echo "- **$repo**: [![$workflow_name Status]($badge_url)]($workflow_url) (\`$ref\`)" >> targets.md
-          done
+          
 
       - name: commit
         env:
