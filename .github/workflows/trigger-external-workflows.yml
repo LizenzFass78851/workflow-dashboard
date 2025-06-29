@@ -7,6 +7,12 @@ on:
         description: 'Liste der Ziele als JSON, z.B. [{"repo":"user/repo","workflow":"main.yml","ref":"main"}]'
         required: false
         type: string
+      file:
+        description: 'Choice a file?'
+        required: true
+        options: [ 'targets.json', 'targets2.json' ]
+        type: choice
+        default: 'targets.json' 
         
 jobs:
   trigger:
@@ -35,7 +41,7 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.TOKEN }}
         run: |
-          targets=$([[ -f targets_parsed.json ]] && cat targets_parsed.json || cat targets.json)
+          targets=$([[ -f targets_parsed.json ]] && cat targets_parsed.json || cat ${{ github.event.inputs.file }})
           echo "$targets" | jq -c '.[]' | while read target; do
             repo=$(echo "$target" | jq -r '.repo')
             workflow=$(echo "$target" | jq -r '.workflow')
