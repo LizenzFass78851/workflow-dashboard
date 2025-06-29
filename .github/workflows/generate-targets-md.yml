@@ -5,6 +5,7 @@ on:
   push:
     paths:
       - 'targets.json'
+      - 'targets2.json'
 
 jobs:
   generate-md:
@@ -39,6 +40,15 @@ jobs:
             workflow_url="https://github.com/$repo/actions/workflows/$workflow"
             echo "- **$repo**: [![$workflow_name Status]($badge_url)]($workflow_url) (\`$ref\`)" >> targets.md
           done
+          jq -c '.[]' targets2.json | while read target; do
+            repo=$(echo "$target" | jq -r '.repo')
+            workflow=$(echo "$target" | jq -r '.workflow')
+            ref=$(echo "$target" | jq -r '.ref')
+            workflow_name=$(basename "$workflow" .yml)
+            badge_url="https://github.com/$repo/actions/workflows/$workflow/badge.svg?branch=$ref"
+            workflow_url="https://github.com/$repo/actions/workflows/$workflow"
+            echo "- **$repo**: [![$workflow_name Status]($badge_url)]($workflow_url) (\`$ref\`)" >> targets.md
+          done
 
       - name: commit
         env:
@@ -50,6 +60,6 @@ jobs:
           git status
           git config --local user.name github-actions[bot]
           git config --local user.email github-actions[bot]@users.noreply.github.com
-          git diff --cached --quiet && exit 0 || git commit -m "docs: Update taergets.md"
+          git diff --cached --quiet && exit 0 || git commit -m "docs: Update targets.md"
           git config --local credential.helper '!x() { echo "password=$GITHUB_TOKEN"; };x'
           git push origin $GITHUB_REF_NAME
