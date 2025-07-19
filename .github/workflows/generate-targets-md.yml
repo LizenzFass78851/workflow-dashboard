@@ -29,17 +29,21 @@ jobs:
           export LANG=en_US.utf8
           [ "${{ github.workflow }}" != "${{ steps.key.outputs.key }}" ] && c=5 || c=1
 
-          echo "# Workflow Status Übersicht" > targets.md
-          echo "" >> targets.md
+          cat << 'EOF' > targets.md
+          # Workflow Status Übersicht
+
+          | Repository | Workflow | Branch | Status |
+          |------------|----------|--------|--------|
+          EOF
           for f in targets.json targets2.json; do
-            jq -c '.[]' ${f} | while read target; do
+            jq -c '.[]' "$f" | while read -r target; do
               repo=$(echo "$target" | jq -r '.repo')
               workflow=$(echo "$target" | jq -r '.workflow')
               ref=$(echo "$target" | jq -r '.ref')
               workflow_name=$(basename "$workflow" .yml)
-              badge_url="https://github.com/$repo/actions/workflows/$workflow/badge.svg?branch=$ref"
-              workflow_url="https://github.com/$repo/actions/workflows/$workflow"
-              echo "- **$repo**: [![$workflow_name Status]($badge_url)]($workflow_url) (\`$ref\`)" >> targets.md
+              badge_url="https://github.com/${repo}/actions/workflows/${workflow}/badge.svg?branch=${ref}"
+              workflow_url="https://github.com/${repo}/actions/workflows/${workflow}"
+              echo "| **$repo** | [$workflow_name]($workflow_url) | \`$ref\` | [![$workflow_name Status]($badge_url)]($workflow_url) |" >> targets.md
             done
           done
           
