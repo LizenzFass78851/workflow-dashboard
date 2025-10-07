@@ -3,5 +3,10 @@
     "repo": "LizenzFass78851/wsusofflineupdatepacks",
     "workflow": "generate_products.yml",
     "ref": "main"
+  },
+  {
+    "repo": "LizenzFass78851/pi-gen_imagepacks",
+    "workflow": "generate_products.yml",
+    "ref": "main"
   }
 ]
