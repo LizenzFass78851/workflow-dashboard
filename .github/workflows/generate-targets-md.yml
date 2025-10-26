@@ -11,23 +11,15 @@ jobs:
   generate-md:
     runs-on: ubuntu-latest
     steps:
-      - name: key
-        id: key
-        run: |
-          export KEY="${GITHUB_WORKFLOW%-*}"
-          echo "key=$KEY" >> $GITHUB_OUTPUT
-          echo "################################################################" && bash -c "echo KEY=$KEY"
-
       - name: clone
         uses: actions/checkout@main
         with:
           clean: false
 
       - name: Generate targets.md
+        env:
+          LANG: en_US.utf8
         run: |
-          export LANG=en_US.utf8
-          [ "${{ github.workflow }}" != "${{ steps.key.outputs.key }}" ] && c=5 || c=1
-
           cat << 'EOF' > targets.md
           # Workflow Status Übersicht
 
@@ -45,8 +37,7 @@ jobs:
               echo "| **$repo** | [$workflow_name]($workflow_url) | \`$ref\` | [![$workflow_name Status]($badge_url)]($workflow_url) |" >> targets.md
             done
           done
-          
-
+ 
       - name: commit
         env:
           GITHUB_TOKEN: ${{ secrets.TOKEN }}
