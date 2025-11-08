@@ -40,11 +40,6 @@
     "ref": "master"
   },
   {
-    "repo": "LizenzFass78851/docker-unbound",
-    "workflow": "docker-image.yml",
-    "ref": "master"
-  },
-  {
     "repo": "LizenzFass78851/docker-fivem-fexemu",
     "workflow": "update_tagged_versions.yml",
     "ref": "master"
