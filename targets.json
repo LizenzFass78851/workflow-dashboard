@@ -2,7 +2,7 @@
   {
     "repo": "LizenzFass78851/ubuntu-xrdp",
     "workflow": "docker-image-matrix.yml",
-    "ref": "24.04"
+    "ref": "main"
   },
   {
     "repo": "LizenzFass78851/docker-proftpd",
