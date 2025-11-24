@@ -6,7 +6,7 @@ on:
       file:
         description: 'Choice a file?'
         required: true
-        options: [ 'targets.json', 'targets2.json', 'targets.json targets2.json' ]
+        options: [ 'targets.json', 'targets2.json', 'targets3.json', 'targets.json targets2.json', 'targets.json targets2.json targets3.json' ]
         type: choice
         default: 'targets.json' 
         
