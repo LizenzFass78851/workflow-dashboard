@@ -6,7 +6,6 @@ on:
     paths:
       - 'targets.json'
       - 'targets2.json'
-      - 'targets3.json'
 
 jobs:
   generate-md:
@@ -27,7 +26,7 @@ jobs:
           | Repository | Workflow | Branch | Status |
           |------------|----------|--------|--------|
           EOF
-          for f in targets.json targets2.json targets3.json; do
+          for f in targets.json targets2.json; do
             jq -c '.[]' "$f" | while read -r target; do
               repo=$(echo "$target" | jq -r '.repo')
               workflow=$(echo "$target" | jq -r '.workflow')
