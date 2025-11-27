@@ -10,6 +10,11 @@
     "ref": "master"
   },
   {
+    "repo": "LizenzFass78851/docker-unbound",
+    "workflow": "docker-image.yml",
+    "ref": "main"
+  },
+  {
     "repo": "LizenzFass78851/docker-pihole-unbound",
     "workflow": "docker-image-matrix.yml",
     "ref": "stable"
