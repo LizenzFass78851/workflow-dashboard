@@ -23,8 +23,8 @@ jobs:
           cat << 'EOF' > targets.md
           # Workflow Status Übersicht
 
-          | Repository | Workflow | Branch | Status |
-          |------------|----------|--------|--------|
+          | Repository | Workflow | Branch | Status | Dependency graph |
+          |------------|----------|--------|--------|------------------|
           EOF
           for f in targets.json targets2.json; do
             jq -c '.[]' "$f" | while read -r target; do
@@ -34,7 +34,8 @@ jobs:
               workflow_name=$(basename "$workflow" .yml)
               badge_url="https://github.com/${repo}/actions/workflows/${workflow}/badge.svg?branch=${ref}"
               workflow_url="https://github.com/${repo}/actions/workflows/${workflow}"
-              echo "| **$repo** | [$workflow_name]($workflow_url) | \`$ref\` | [![$workflow_name Status]($badge_url)]($workflow_url) |" >> targets.md
+              depends_url="https://github.com/${repo}/network/updates"
+              echo "| **$repo** | [$workflow_name]($workflow_url) | \`$ref\` | [![$workflow_name Status]($badge_url)]($workflow_url) | [updates]($depends_url) |" >> targets.md
             done
           done
  
