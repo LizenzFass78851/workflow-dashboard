@@ -30,6 +30,11 @@
     "ref": "master"
   },
   {
+    "repo": "LizenzFass78851/docker-iventoy",
+    "workflow": "docker-image.yml",
+    "ref": "main"
+  },
+  {
     "repo": "LizenzFass78851/uup-dump_docker",
     "workflow": "docker-image.yml",
     "ref": "main"
