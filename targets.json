@@ -11,8 +11,8 @@
   },
   {
     "repo": "LizenzFass78851/docker-unbound",
-    "workflow": "docker-image-matrix.yml",
-    "ref": "stable"
+    "workflow": "docker-image.yml",
+    "ref": "main"
   },
   {
     "repo": "LizenzFass78851/docker-pihole-unbound",
@@ -41,7 +41,7 @@
   },
   {
     "repo": "LizenzFass78851/docker-dind",
-    "workflow": "docker-image-matrix.yml",
+    "workflow": "docker-image.yml",
     "ref": "master"
   },
   {
