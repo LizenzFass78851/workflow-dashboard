@@ -18,22 +18,41 @@ jobs:
         uses: actions/checkout@main
 
       - name: Trigger workflows for all targets
+        shell: bash
         env:
           GH_TOKEN: ${{ secrets.TOKEN }}
           LINE: "################################################################"
         run: |
           for f in ${{ github.event.inputs.file }}; do
-            targets=$(cat ${f})
-            echo "$targets" | jq -c '.[]' | while read target; do
+            targets=$(cat "${f}")
+            while IFS= read -r target; do
               repo=$(echo "$target" | jq -r '.repo')
               workflow=$(echo "$target" | jq -r '.workflow')
               ref=$(echo "$target" | jq -r '.ref')
+              
               echo "${LINE}"
               echo "Triggering $workflow in $repo on ref $ref"
-              gh workflow run $workflow \
-                --repo $repo \
-                --ref $ref
+
+              success=false
+              for attempt in $(seq 1 10); do
+                if gh workflow run "$workflow" \
+                  --repo "$repo" \
+                  --ref "$ref"; then
+                  success=true
+                  break
+                fi
+
+                if [ "$attempt" -lt 10 ]; then
+                  echo "Attempt $attempt/10 failed for $workflow in $repo on ref $ref. Retrying..."
+                else
+                  echo "::warning:: skipping $workflow in $repo on ref $ref after 10 failed attempts."
+                fi
+              done
+
+              if [ "$success" = false ]; then
+                continue
+              fi
+
               echo "${LINE}"
-            done
+            done < <(echo "$targets" | jq -c '.[]')
           done
-        shell: bash
