@@ -16,8 +16,8 @@
   },
   {
     "repo": "LizenzFass78851/docker-pihole-unbound",
-    "workflow": "docker-image-matrix.yml",
-    "ref": "stable"
+    "workflow": "docker-image.yml",
+    "ref": "main"
   },
   {
     "repo": "LizenzFass78851/breitbandmessung-docker",
