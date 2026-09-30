@@ -13,8 +13,6 @@ jobs:
     steps:
       - name: clone
         uses: actions/checkout@main
-        with:
-          clean: false
 
       - name: Generate targets.md
         env:
