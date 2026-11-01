@@ -1,7 +1,7 @@
 [
   {
     "repo": "LizenzFass78851/ubuntu-xrdp",
-    "workflow": "docker-image-matrix.yml",
+    "workflow": "docker-image.yml",
     "ref": "main"
   },
   {
