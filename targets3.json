@@ -1,0 +1,17 @@
+[
+  {
+    "repo": "LizenzFass78851/breitbandmessung-docker",
+    "workflow": "update_tagged_versions.yml",
+    "ref": "stable"
+  },
+  {
+    "repo": "LizenzFass78851/docker-iventoy",
+    "workflow": "update_tagged_versions.yml",
+    "ref": "main"
+  },
+  {
+    "repo": "LizenzFass78851/uup-dump_website-public",
+    "workflow": "update_tagged_versions.yml",
+    "ref": "sta"
+  }
+]
