@@ -13,5 +13,10 @@
     "repo": "LizenzFass78851/lmstudio-portable",
     "workflow": "release.yml",
     "ref": "main"
+  },
+  {
+    "repo": "LizenzFass78851/lmstudio-bionic-portable",
+    "workflow": "release.yml",
+    "ref": "main"
   }
 ]
