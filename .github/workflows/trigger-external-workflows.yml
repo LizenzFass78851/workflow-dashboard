@@ -86,8 +86,6 @@ jobs:
           GH_TOKEN: ${{ secrets.TOKEN }}
           TARGETS_FILE: ${{ steps.prepare.outputs.targets_file }}
         run: |
-          python -m pip install --quiet PyYAML==6.0.2
-
           while IFS= read -r target; do
             repo=$(echo "$target" | jq -r '.repo')
 
@@ -117,35 +115,98 @@ jobs:
               continue
             fi
 
-            if ! triggers=$(python - "$config_file" <<'PY'
-          import sys
-          from urllib.parse import quote
+            parse_dependabot_config() {
+              local line key value
+              local in_updates=false
+              local in_update=false
+              local in_directories=false
+              local ecosystem= directory= target_branch= multi_group=
+              local -a directories=()
+              local -a seen_groups=()
 
-          import yaml
+              trim_yaml_scalar() {
+                local value=$1
+                value="${value#"${value%%[![:space:]]*}"}"
+                value="${value%"${value##*[![:space:]]}"}"
+                value="${value%%[[:space:]]#*}"
+                value="${value%"${value##*[![:space:]]}"}"
+                if [[ "$value" == \"*\" || "$value" == \'*\' ]]; then
+                  value=${value:1:${#value}-2}
+                fi
+                printf '%s' "$value"
+              }
 
-          with open(sys.argv[1], encoding="utf-8") as config_file:
-              config = yaml.safe_load(config_file) or {}
+              parse_property() {
+                key=$1
+                value=$(trim_yaml_scalar "$2")
+                case "$key" in
+                  package-ecosystem) ecosystem=$value ;;
+                  directory) directory=$value ;;
+                  directories) in_directories=true ;;
+                  target-branch) target_branch=$value ;;
+                  multi-ecosystem-group) multi_group=$value ;;
+                esac
+              }
 
-          groups = set()
-          for update in config.get("updates", []):
-              ecosystem = update["package-ecosystem"]
-              group = update.get("multi-ecosystem-group")
-              if group:
-                  groups.add(group)
+              flush_update() {
+                local entry_directory existing_group
+                if [[ -z "$ecosystem" ]]; then
+                  return
+                fi
+                if [[ -n "$multi_group" ]]; then
+                  for existing_group in "${seen_groups[@]}"; do
+                    [[ "$existing_group" == "$multi_group" ]] && return
+                  done
+                  seen_groups+=("$multi_group")
+                  printf 'group\t%s\n' "$multi_group"
+                elif (( ${#directories[@]} > 0 )); then
+                  for entry_directory in "${directories[@]}"; do
+                    printf 'entry\t%s\t%s\t%s\n' "$ecosystem" "$entry_directory" "$target_branch"
+                  done
+                elif [[ -n "$directory" ]]; then
+                  printf 'entry\t%s\t%s\t%s\n' "$ecosystem" "$directory" "$target_branch"
+                fi
+              }
+
+              while IFS= read -r line || [[ -n "$line" ]]; do
+                if [[ "$line" =~ ^updates: ]]; then
+                  in_updates=true
                   continue
+                fi
+                [[ "$in_updates" == true ]] || continue
 
-              directories = update.get("directories")
-              if directories is None:
-                  directories = [update["directory"]]
-              for directory in directories:
-                  print("entry\t{}\t{}\t{}".format(
-                      ecosystem, directory, update.get("target-branch", "")
-                  ))
+                if [[ "$line" =~ ^[[:space:]]*$ || "$line" =~ ^[[:space:]]*# ]]; then
+                  continue
+                fi
+                if [[ "$line" =~ ^[^[:space:]#][^:]*: ]]; then
+                  break
+                fi
+                if [[ "$line" =~ ^[[:space:]]{2}-[[:space:]]+([^:]+):[[:space:]]*(.*)$ ]]; then
+                  [[ "$in_update" == true ]] && flush_update
+                  ecosystem=
+                  directory=
+                  target_branch=
+                  multi_group=
+                  directories=()
+                  in_directories=false
+                  in_update=true
+                  parse_property "${BASH_REMATCH[1]}" "${BASH_REMATCH[2]}"
+                  continue
+                fi
+                if [[ "$in_update" == true && "$in_directories" == true && "$line" =~ ^[[:space:]]{6}-[[:space:]]*(.*)$ ]]; then
+                  directories+=("$(trim_yaml_scalar "${BASH_REMATCH[1]}")")
+                  continue
+                fi
+                if [[ "$in_update" == true && "$line" =~ ^[[:space:]]{4}([^:]+):[[:space:]]*(.*)$ ]]; then
+                  in_directories=false
+                  parse_property "${BASH_REMATCH[1]}" "${BASH_REMATCH[2]}"
+                fi
+              done < "$1"
 
-          for group in sorted(groups):
-              print("group\t{}".format(quote(group, safe="")))
-          PY
-            ); then
+              [[ "$in_update" == true ]] && flush_update
+            }
+
+            if ! triggers=$(parse_dependabot_config "$config_file"); then
               echo "::error:: Failed to parse Dependabot config for $repo."
               continue
             fi
@@ -157,7 +218,8 @@ jobs:
 
             while IFS=$'\t' read -r trigger_type first second target_branch; do
               if [ "$trigger_type" = "group" ]; then
-                endpoint="repos/$repo/dependabot/updates/multi-ecosystem-groups/$first"
+                group_name=$(jq -rn --arg group "$first" '$group | @uri')
+                endpoint="repos/$repo/dependabot/updates/multi-ecosystem-groups/$group_name"
                 description="multi-ecosystem group $first"
                 api_args=(--method POST "$endpoint")
               else
