@@ -20,6 +20,10 @@ on:
         type: boolean
         default: false
         
+concurrency:
+  group: ${{ github.workflow }}
+  cancel-in-progress: false
+
 jobs:
   trigger:
     runs-on: ubuntu-slim
@@ -29,7 +33,56 @@ jobs:
       - name: clone
         uses: actions/checkout@main
 
+      - name: Cache cooldown marker
+        uses: actions/cache@main
+        with:
+          path: ${{ runner.temp }}/workflow-cooldown
+          key: workflow-cooldown-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: workflow-cooldown-
+
+      - name: Check cooldown
+        id: cooldown
+        shell: bash
+        env:
+          COOLDOWN_DIR: ${{ runner.temp }}/workflow-cooldown
+          COOLDOWN_HOURS: '3'
+        run: |
+          if ! [[ "$COOLDOWN_HOURS" =~ ^[1-9][0-9]*$ ]]; then
+            echo "::error:: COOLDOWN_HOURS must be a positive whole number."
+            exit 1
+          fi
+
+          cooldown_seconds=$((COOLDOWN_HOURS * 3600))
+          mkdir -p "$COOLDOWN_DIR"
+          marker=$(find "$COOLDOWN_DIR" -maxdepth 1 -type f -name 'success-*.stamp' -print -quit)
+          now=$(date +%s)
+
+          if [ -n "$marker" ]; then
+            timestamp=${marker##*/success-}
+            timestamp=${timestamp%.stamp}
+            if [[ "$timestamp" =~ ^[0-9]+$ ]]; then
+              elapsed=$((now - timestamp))
+              if (( elapsed < cooldown_seconds )); then
+                remaining=$((cooldown_seconds - elapsed))
+                remaining_hours=$((remaining / 3600))
+                remaining_minutes=$(((remaining % 3600) / 60))
+                remaining_seconds=$((remaining % 60))
+                printf -v remaining_time '%02d:%02d:%02d' "$remaining_hours" "$remaining_minutes" "$remaining_seconds"
+                find "$COOLDOWN_DIR" -maxdepth 1 -type f -name 'success-*.stamp' -delete
+                rmdir "$COOLDOWN_DIR"
+                echo "allowed=false" >> "$GITHUB_OUTPUT"
+                echo "::notice:: Skipping run; the ${COOLDOWN_HOURS}-hour cooldown has $remaining_time (HH:MM:SS) remaining."
+                exit 0
+              fi
+            else
+              echo "::warning:: Ignoring invalid cooldown marker: $marker"
+            fi
+          fi
+
+          echo "allowed=true" >> "$GITHUB_OUTPUT"
+
       - name: Prepare target list
+        if: ${{ steps.cooldown.outputs.allowed == 'true' }}
         id: prepare
         shell: bash
         env:
@@ -40,7 +93,7 @@ jobs:
           echo "targets_file=$RUNNER_TEMP/targets.json" >> "$GITHUB_OUTPUT"
 
       - name: Trigger target workflows
-        if: ${{ inputs.trigger_workflows }}
+        if: ${{ steps.cooldown.outputs.allowed == 'true' && inputs.trigger_workflows }}
         shell: bash
         env:
           GH_TOKEN: ${{ secrets.TOKEN }}
@@ -80,7 +133,7 @@ jobs:
           done < <(jq -c '.[]' "$TARGETS_FILE")
 
       - name: Trigger Dependabot updates
-        if: ${{ inputs.trigger_dependabot }}
+        if: ${{ steps.cooldown.outputs.allowed == 'true' && inputs.trigger_dependabot }}
         shell: bash
         env:
           GH_TOKEN: ${{ secrets.TOKEN }}
@@ -239,3 +292,12 @@ jobs:
               fi
             done <<< "$triggers"
           done < <(jq -c 'unique_by(.repo)[]' "$TARGETS_FILE")
+
+      - name: Create cooldown marker
+        if: ${{ success() && steps.cooldown.outputs.allowed == 'true' }}
+        shell: bash
+        env:
+          COOLDOWN_DIR: ${{ runner.temp }}/workflow-cooldown
+        run: |
+          find "$COOLDOWN_DIR" -maxdepth 1 -type f -name 'success-*.stamp' -delete
+          touch "$COOLDOWN_DIR/success-$(date +%s).stamp"
