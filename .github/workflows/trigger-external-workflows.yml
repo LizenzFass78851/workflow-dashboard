@@ -117,7 +117,7 @@ jobs:
               continue
             fi
 
-            if triggers=$(python - "$config_file" <<'PY'
+            if ! triggers=$(python - "$config_file" <<'PY'
           import sys
           from urllib.parse import quote
 
