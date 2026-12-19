@@ -8,51 +8,114 @@ on:
         required: true
         options: [ 'targets.json', 'targets2.json', 'targets3.json', 'targets.json targets2.json', 'targets.json targets2.json targets3.json' ]
         type: choice
-        default: 'targets.json' 
+        default: 'targets.json'
+      trigger_workflows:
+        description: 'Also trigger active workflows in each target repository'
+        required: true
+        type: boolean
+        default: true 
+      trigger_dependabot:
+        description: 'Also trigger active Dependabot workflows in each target repository'
+        required: true
+        type: boolean
+        default: false
         
 jobs:
   trigger:
     runs-on: ubuntu-slim
+    env:
+      LINE: "################################################################"
     steps:
       - name: clone
         uses: actions/checkout@main
 
-      - name: Trigger workflows for all targets
+      - name: Prepare target list
+        id: prepare
+        shell: bash
+        env:
+          FILES: ${{ inputs.file }}
+        run: |
+          read -r -a target_files <<< "$FILES"
+          jq -s 'add' "${target_files[@]}" > "$RUNNER_TEMP/targets.json"
+          echo "targets_file=$RUNNER_TEMP/targets.json" >> "$GITHUB_OUTPUT"
+
+      - name: Trigger target workflows
+        if: ${{ inputs.trigger_workflows }}
         shell: bash
         env:
           GH_TOKEN: ${{ secrets.TOKEN }}
-          LINE: "################################################################"
+          LINE: "${{ env.LINE }}"
+          TARGETS_FILE: ${{ steps.prepare.outputs.targets_file }}
         run: |
-          for f in ${{ github.event.inputs.file }}; do
-            targets=$(cat "${f}")
-            while IFS= read -r target; do
-              repo=$(echo "$target" | jq -r '.repo')
-              workflow=$(echo "$target" | jq -r '.workflow')
-              ref=$(echo "$target" | jq -r '.ref')
-              
-              echo "${LINE}"
-              echo "Triggering $workflow in $repo on ref $ref"
+          trigger_workflow() {
+            local workflow=$1
+            local repo=$2
+            local ref=$3
 
-              success=false
-              for attempt in $(seq 1 10); do
-                if gh workflow run "$workflow" \
-                  --repo "$repo" \
-                  --ref "$ref"; then
-                  success=true
-                  break
-                fi
-
-                if [ "$attempt" -lt 10 ]; then
-                  echo "Attempt $attempt/10 failed for $workflow in $repo on ref $ref. Retrying..."
-                else
-                  echo "::warning:: skipping $workflow in $repo on ref $ref after 10 failed attempts."
-                fi
-              done
-
-              if [ "$success" = false ]; then
-                continue
+            echo "Triggering $workflow in $repo on ref $ref"
+            for attempt in $(seq 1 10); do
+              if gh workflow run "$workflow" \
+                --repo "$repo" \
+                --ref "$ref"; then
+                break
               fi
 
-              echo "${LINE}"
-            done < <(echo "$targets" | jq -c '.[]')
-          done
+              if [ "$attempt" -lt 10 ]; then
+                echo "Attempt $attempt/10 failed for $workflow in $repo on ref $ref. Retrying..."
+              else
+                echo "::warning:: skipping $workflow in $repo on ref $ref after 10 failed attempts."
+              fi
+            done
+
+            echo "${LINE}"
+          }
+
+          while IFS= read -r target; do
+            repo=$(echo "$target" | jq -r '.repo')
+            workflow=$(echo "$target" | jq -r '.workflow')
+            ref=$(echo "$target" | jq -r '.ref')
+
+            echo "${LINE}"
+            trigger_workflow "$workflow" "$repo" "$ref"
+          done < <(jq -c '.[]' "$TARGETS_FILE")
+
+      - name: Trigger Dependabot workflows
+        if: ${{ inputs.trigger_dependabot }}
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.TOKEN }}
+          LINE: "${{ env.LINE }}"
+          TARGETS_FILE: ${{ steps.prepare.outputs.targets_file }}
+        run: |
+          while IFS= read -r target; do
+            repo=$(echo "$target" | jq -r '.repo')
+            target_workflow=$(echo "$target" | jq -r '.workflow')
+            ref=$(echo "$target" | jq -r '.ref')
+
+            if workflows_json=$(gh workflow list --repo "$repo" --all --json id,name,path,state); then
+              if dependabot_workflows=$(printf '%s' "$workflows_json" | jq -r '.[] | select(.state == "active" and (((.name // "") | test("dependabot"; "i")) or ((.path // "") | test("dependabot"; "i")))) | [.id, .path] | @tsv'); then
+                while IFS=$'\t' read -r workflow_id workflow_path; do
+                  [ -n "$workflow_id" ] || continue
+                  [ "$workflow_path" = "$target_workflow" ] && continue
+
+                  echo "Triggering $workflow_path (ID: $workflow_id) in $repo on ref $ref"
+                  for attempt in $(seq 1 10); do
+                    if gh workflow run "$workflow_id" --repo "$repo" --ref "$ref"; then
+                      break
+                    fi
+
+                    if [ "$attempt" -lt 10 ]; then
+                      echo "Attempt $attempt/10 failed for $workflow_path in $repo on ref $ref. Retrying..."
+                    else
+                      echo "::warning:: skipping $workflow_path in $repo on ref $ref after 10 failed attempts."
+                    fi
+                  done
+                  echo "${LINE}"
+                done <<< "$dependabot_workflows"
+              else
+                echo "::error:: Failed to parse workflow list for $repo."
+              fi
+            else
+              echo "::error:: Failed to list workflows for $repo."
+            fi
+          done < <(jq -c '.[]' "$TARGETS_FILE")
