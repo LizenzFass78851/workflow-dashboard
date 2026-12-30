@@ -277,18 +277,41 @@ jobs:
                 api_args=(--method POST "$endpoint")
               else
                 endpoint="repos/$repo/dependabot/updates"
-                description="$first in $second"
-                api_args=(--method POST "$endpoint" -f "package_ecosystem=$first" -f "directory=$second")
-                if [ -n "$target_branch" ]; then
-                  api_args+=(-f "target_branch=$target_branch")
-                fi
-              fi
+                directories=("$second")
 
-              echo "Triggering Dependabot $description in $repo"
-              if response=$(gh api "${api_args[@]}"); then
-                echo "$response" | jq -c '{status: (.status // null), job_id: (.job_id // null), html_url: (.html_url // null), jobs: (.jobs // [])}'
-              else
-                echo "::error:: Failed to trigger Dependabot $description in $repo."
+                if [[ "$second" == *"*"* ]]; then
+                  directory_parent=${second%/*/}
+                  if ! directory_listing=$(gh api "repos/$repo/contents$directory_parent" --jq '.[] | select(.type == "dir") | .path'); then
+                    echo "::error:: Failed to list Dependabot directories matching $second in $repo."
+                    continue
+                  fi
+                  directories=()
+                  if [ -n "$directory_listing" ]; then
+                    while IFS= read -r directory_path; do
+                      [ -n "$directory_path" ] && directories+=("/${directory_path%/}")
+                    done <<< "$directory_listing"
+                  fi
+                fi
+
+                if (( ${#directories[@]} == 0 )); then
+                  echo "::notice:: No directories matched $second in $repo."
+                  continue
+                fi
+
+                for directory in "${directories[@]}"; do
+                  description="$first in $directory"
+                  api_args=(--method POST "$endpoint" -f "package_ecosystem=$first" -f "directory=$directory")
+                  if [ -n "$target_branch" ]; then
+                    api_args+=(-f "target_branch=$target_branch")
+                  fi
+
+                  echo "Triggering Dependabot $description in $repo"
+                  if response=$(gh api "${api_args[@]}"); then
+                    echo "$response" | jq -c '{status: (.status // null), job_id: (.job_id // null), html_url: (.html_url // null), jobs: (.jobs // [])}'
+                  else
+                    echo "::error:: Failed to trigger Dependabot $description in $repo."
+                  fi
+                done
               fi
             done <<< "$triggers"
           done < <(jq -c 'unique_by(.repo)[]' "$TARGETS_FILE")
